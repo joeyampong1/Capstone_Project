@@ -80,7 +80,9 @@
     <!-- ========================================== -->
     <!-- MAIN CONTENT                              -->
     <!-- ========================================== -->
-    <div class="py-4 sm:py-6 bg-white dark:bg-neutral-950 min-h-screen antialiased text-neutral-800 dark:text-neutral-200">
+    <div x-data="publicProfileViewer()"
+         @keydown.escape.window="closePhotoView()"
+         class="py-4 sm:py-6 bg-white dark:bg-neutral-950 min-h-screen antialiased text-neutral-800 dark:text-neutral-200">
         <div class="w-full sm:max-w-4xl mx-auto px-2 sm:px-16 lg:px-24">
 
             <!-- ========================================== -->
@@ -93,7 +95,8 @@
                     @if($user->cover_photo)
                         <img src="{{ $user->cover_photo_url }}"
                             alt="{{ __('messages.pf_cover_alt', ['name' => $fullName]) }}"
-                            class="w-full h-full object-cover">
+                            @click="openPhotoView(@js($user->cover_photo_url), @js(__('messages.pf_cover_alt', ['name' => $fullName])))"
+                            class="w-full h-full object-cover cursor-pointer hover:opacity-95 transition">
                     @endif
                 </div>
 
@@ -106,7 +109,8 @@
                             @if($user->profile_photo)
                                 <img src="{{ $user->profile_photo_url }}"
                                     alt="{{ $fullName }}"
-                                    class="w-28 h-28 sm:w-32 sm:h-32 rounded-full object-cover border-4 border-white dark:border-neutral-900 shadow-lg">
+                                    @click="openPhotoView(@js($user->profile_photo_url), @js($fullName))"
+                                    class="w-28 h-28 sm:w-32 sm:h-32 rounded-full object-cover border-4 border-white dark:border-neutral-900 shadow-lg cursor-pointer hover:opacity-95 transition">
                             @else
                                 <div class="w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-primary flex items-center justify-center text-white border-4 border-white dark:border-neutral-900 shadow-lg">
                                     <svg class="w-16 h-16 sm:w-20 sm:h-20" fill="currentColor" viewBox="0 0 24 24">
@@ -465,4 +469,47 @@
 
         </div>
     </div>
+
+        <!-- Full-screen image view (no modal card) -->
+        <div x-show="photoView.open"
+             x-cloak
+             @click.self="closePhotoView()"
+             class="fixed inset-0 z-[100] flex items-center justify-center bg-black/95 p-3 sm:p-6">
+            <button type="button"
+                    @click="closePhotoView()"
+                    aria-label="Close"
+                    class="fixed top-4 right-4 z-[101] w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+
+            <img :src="photoView.url"
+                 :alt="photoView.alt"
+                 class="max-w-full max-h-full object-contain select-none">
+        </div>
+    </div>
+
+    @push('scripts')
+    <script>
+        window.publicProfileViewer = function () {
+            return {
+                photoView: {
+                    open: false,
+                    url: '',
+                    alt: '',
+                },
+                openPhotoView(url, alt = '') {
+                    if (!url) return;
+                    this.photoView = { open: true, url, alt };
+                    document.body.classList.add('overflow-hidden');
+                },
+                closePhotoView() {
+                    this.photoView.open = false;
+                    document.body.classList.remove('overflow-hidden');
+                },
+            };
+        };
+    </script>
+    @endpush
 </x-app-layout>
