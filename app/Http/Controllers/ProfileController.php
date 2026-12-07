@@ -223,8 +223,6 @@ public function removePhoto(Request $request)
         return response()->json(['success' => true]);
     }
 
-
-
     public function updateLocation(Request $request)
     {
         $request->validate([

@@ -3,6 +3,8 @@
         $otherFullName = trim($otherUser->f_name . ' ' . $otherUser->l_name) ?: 'User';
         $otherInitial = strtoupper(substr($otherUser->f_name ?? 'U', 0, 1));
         $myInitial = strtoupper(substr(auth()->user()->f_name ?? 'U', 0, 1));
+        $myPhotoUrl = auth()->user()->profile_photo ? auth()->user()->profile_photo_url : null;
+        $otherPhotoUrl = $otherUser->profile_photo ? $otherUser->profile_photo_url : null;
         $lastMessageId = $messages->last()->id ?? 0;
 
         // Translation helper: uses the lang key when it exists, otherwise falls back to the English text.
@@ -31,6 +33,8 @@
             'otherName'       => $otherFullName,
             'otherInitial'    => $otherInitial,
             'myInitial'       => $myInitial,
+            'myPhotoUrl'      => $myPhotoUrl,
+            'otherPhotoUrl'   => $otherPhotoUrl,
             'lastId'          => $lastMessageId,
             'myId'            => auth()->id(),
             'roomId'          => (string) $roomId,
@@ -201,11 +205,18 @@
                                     : 'flex items-end gap-2 max-w-[90%] sm:max-w-[85%]'">
 
                                 <!-- Avatar -->
-                                <div :class="msg.is_mine
-                                        ? 'w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-primary flex items-center justify-center text-[10px] sm:text-xs font-bold text-white shrink-0 mb-5'
-                                        : 'w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-primary/10 flex items-center justify-center text-[10px] sm:text-xs font-bold text-primary shrink-0 mb-5'">
-                                    <span x-text="msg.is_mine ? myInitial : otherInitial"></span>
-                                </div>
+                                <template x-if="(msg.is_mine && myPhotoUrl) || (!msg.is_mine && otherPhotoUrl)">
+                                    <img :src="msg.is_mine ? myPhotoUrl : otherPhotoUrl"
+                                         :alt="msg.is_mine ? @js(auth()->user()->f_name) : otherName"
+                                         class="w-6 h-6 sm:w-8 sm:h-8 rounded-full object-cover border border-gray-200 dark:border-neutral-700 shrink-0 mb-5">
+                                </template>
+                                <template x-if="!((msg.is_mine && myPhotoUrl) || (!msg.is_mine && otherPhotoUrl))">
+                                    <div :class="msg.is_mine
+                                            ? 'w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-primary flex items-center justify-center text-[10px] sm:text-xs font-bold text-white shrink-0 mb-5'
+                                            : 'w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-primary/10 flex items-center justify-center text-[10px] sm:text-xs font-bold text-primary shrink-0 mb-5'">
+                                        <span x-text="msg.is_mine ? myInitial : otherInitial"></span>
+                                    </div>
+                                </template>
 
                                 <!-- Bubble + timestamp + reactions -->
                                 <div class="min-w-0">
@@ -610,6 +621,8 @@
             otherName: config.otherName,
             otherInitial: config.otherInitial,
             myInitial: config.myInitial,
+            myPhotoUrl: config.myPhotoUrl || null,
+            otherPhotoUrl: config.otherPhotoUrl || null,
             myId: config.myId,
             roomId: config.roomId,
             labels: config.labels || {},

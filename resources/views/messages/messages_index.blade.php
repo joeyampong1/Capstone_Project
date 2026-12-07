@@ -143,11 +143,12 @@
                                class="flex items-center gap-4 p-4 sm:p-5 pr-14 sm:pr-16 hover:bg-primary/5 dark:hover:bg-neutral-800/50 transition">
 
                                 <!-- AVATAR -->
+                                @php $otherPhoto = $otherUser->profile_photo_url ?: $otherUser->profile_photo; @endphp
                                 <div class="relative flex-shrink-0">
-                                    @if($otherUser->profile_photo)
-                                        <img src="{{ $otherUser->profile_photo_url }}"
+                                    @if($otherPhoto)
+                                        <img src="{{ $otherPhoto }}"
                                             alt="{{ $otherFullName }}"
-                                            class="w-12 h-12 rounded-full object-cover {{ $isArchived ? 'grayscale opacity-60' : '' }}">
+                                            class="w-12 h-12 rounded-full object-cover border border-gray-200 dark:border-neutral-700 {{ $isArchived ? 'grayscale opacity-60' : '' }}">
                                     @else
                                         <div class="w-12 h-12 rounded-full bg-primary {{ $isArchived ? 'opacity-60' : '' }} flex items-center justify-center text-white font-black text-lg">
                                             {{ $otherInitial }}
