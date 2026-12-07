@@ -77,6 +77,8 @@
             : collect();
     @endphp
 
+    <style>[x-cloak] { display: none !important; }</style>
+
     <!-- ========================================== -->
     <!-- MAIN CONTENT                              -->
     <!-- ========================================== -->
@@ -468,27 +470,25 @@
             @endif
 
         </div>
-    </div>
+            <!-- Full-screen image view (no modal card) -->
+            <div x-show="photoView.open"
+                x-cloak
+                @click.self="closePhotoView()"
+                class="fixed inset-0 z-[100] flex items-center justify-center bg-black/95 p-3 sm:p-6">
+                <button type="button"
+                        @click="closePhotoView()"
+                        aria-label="Close"
+                        class="fixed top-4 right-4 z-[101] w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
 
-        <!-- Full-screen image view (no modal card) -->
-        <div x-show="photoView.open"
-             x-cloak
-             @click.self="closePhotoView()"
-             class="fixed inset-0 z-[100] flex items-center justify-center bg-black/95 p-3 sm:p-6">
-            <button type="button"
-                    @click="closePhotoView()"
-                    aria-label="Close"
-                    class="fixed top-4 right-4 z-[101] w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/>
-                </svg>
-            </button>
-
-            <img :src="photoView.url"
-                 :alt="photoView.alt"
-                 class="max-w-full max-h-full object-contain select-none">
+                <img :src="photoView.url"
+                    :alt="photoView.alt"
+                    class="max-w-full max-h-full object-contain select-none">
+            </div>
         </div>
-    </div>
 
     @push('scripts')
     <script>
