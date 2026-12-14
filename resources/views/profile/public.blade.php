@@ -55,9 +55,9 @@
             ? round((float) \App\Models\Review::where('sitter_id', $sitterProfile->id)->avg('rating'), 1)
             : 0.0;
 
-        // Fallback to sitter_profiles.average_ratings if no review
-        if ($reviewsCount === 0 && $sitterProfile) {
-            $averageRating = (float) ($sitterProfile->average_ratings ?? 0);
+        // Default to 0.0 when no reviews exist (avoid showing stale profile fallback)
+        if ($reviewsCount === 0) {
+            $averageRating = 0.0;
         }
 
         // Total bookings (accepted + completed)
