@@ -41,8 +41,10 @@ RUN composer install --no-dev --optimize-autoloader --no-interaction
 # 6. Install Node dependencies ug i-build ang Vite assets
 RUN npm install && npm run build
 
-# 7. Install Python dependencies from requirements.txt
-RUN pip3 install --no-cache-dir --break-system-packages -r requirements.txt
+# 7. Install Python dependencies and face_recognition_models
+RUN pip3 install --no-cache-dir --break-system-packages setuptools wheel \
+    && pip3 install --no-cache-dir --break-system-packages --no-build-isolation git+https://github.com/ageitgey/face_recognition_models \
+    && if [ -f requirements.txt ]; then pip3 install --no-cache-dir --break-system-packages -r requirements.txt; fi
 
 # 8. Ensure permissions and storage link
 RUN php artisan storage:link || true \
