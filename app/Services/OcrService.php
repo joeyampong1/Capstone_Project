@@ -185,22 +185,48 @@ class OcrService
         ];
     }
 
-    private function extractName(string $text): ?string
+private function extractName(string $text): ?string
     {
         $name = null;
 
         if (preg_match('/\b([A-Z]{2,},\s+[A-Z][A-Z\s]+?)(?=\n|Nationality|Date)/i', $text, $m)) {
             $name = trim($m[1]);
-        } elseif (preg_match('/(?:name|pangalan)[:\s]+([A-Z][A-Z\s,\.]+)/i', $text, $m)) {
+        } elseif (preg_match('/(?:full\s*name|given\s*names?|last\s*name|surname)[:\s]+([A-Z][A-Z\s,\.]+)/i', $text, $m)) {
             $name = trim($m[1]);
         }
 
         if ($name) {
-            // Common OCR misreads correction
+            $name = $this->cleanIdLabels($name);
             $name = $this->correctOcrMisreads($name);
+            $name = trim(preg_replace('/\s+/', ' ', $name));
         }
 
-        return $name;
+        return $name !== '' ? $name : null;
+    }
+
+    private function cleanIdLabels(string $text): string
+    {
+        $labels = [
+            'REPUBLIKA NG PILIPINAS',
+            'REPUBLIC OF THE PHILIPPINES',
+            'PAMBANSANG PAGKAKAKILANLAN',
+            'PHILIPPINE IDENTIFICATION CARD',
+            'MGA PANGALAN',
+            'APELYIDO',
+            'GITNANG APELYIDO',
+            'GIVEN NAMES',
+            'GIVEN NAME',
+            'LAST NAME',
+            'MIDDLE NAME',
+            'SURNAME',
+            'PETSA NG KAPANGANAKAN',
+            'DATE OF BIRTH',
+            'TIRAHAN',
+            'ADDRESS',
+        ];
+
+        $pattern = '/\b(?:' . implode('|', array_map(fn ($l) => preg_quote($l, '/'), $labels)) . ')\b/i';
+        return preg_replace($pattern, ' ', $text);
     }
 
     /**
