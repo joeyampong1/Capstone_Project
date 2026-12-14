@@ -90,7 +90,7 @@
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-neutral-600 dark:text-neutral-400">{{ __('messages.sv_avg_rating') }}</span>
                             <span class="font-bold text-amber-600 dark:text-amber-400 shrink-0">
-                                ⭐ <span x-text="Number(selected.average_rating || 0).toFixed(1)"></span>
+                                ⭐ <span x-text="(selected.reviews_count ?? 0) > 0 ? Number(selected.average_rating || 0).toFixed(1) : '0.0'"></span>
                             </span>
                         </div>
                         <div class="flex items-center justify-between gap-2">

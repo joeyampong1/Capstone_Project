@@ -163,7 +163,9 @@ class SitterVerificationController extends Controller
                 },
                 'food_preference'   => $profile?->food_preference ?? 'owner_provides',
                 'food_budget'       => $profile?->food_budget ?? 0,
-                'average_rating'    => $profile?->average_ratings ?? 3.0,
+                'average_rating' => ($user->completed_bookings_count ?? 0) > 0
+                ? ($profile?->average_ratings ?? 0.0)
+                : 0.0,
                 'total_bookings'    => $profile?->total_bookings ?? 0,
                 'pets_accepted'     => $petsAccepted,
                 'pet_sizes'         => $profile?->preferred_pet_sizes
