@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Http;
 
 class FaceMatchService
 {
@@ -34,8 +35,8 @@ class FaceMatchService
 
         // Pass BOTH ID and Selfie arguments to the Python script
         $cmd = sprintf(
-            '"%s" %s %s %s 2>&1',
-            $python,
+            '%s %s %s %s 2>&1',
+            escapeshellarg($python),
             escapeshellarg($script),
             escapeshellarg($absoluteIdPath),
             escapeshellarg($absoluteSelfiePath)
@@ -102,9 +103,9 @@ class FaceMatchService
 
             // Download the image
             try {
-                $content = @file_get_contents($path);
-                if ($content !== false) {
-                    file_put_contents($tempPath, $content);
+                $response = Http::timeout(15)->get($path);
+                if ($response->successful() && $response->body() !== '') {
+                    file_put_contents($tempPath, $response->body());
                     return $tempPath;
                 }
             } catch (\Exception $e) {
