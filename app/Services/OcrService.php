@@ -7,6 +7,101 @@ use Illuminate\Support\Facades\Log;
 
 class OcrService
 {
+
+    public function detectIdTypeFromText(string $rawText): ?string
+    {
+        $text = strtoupper($rawText);
+
+        if (
+            str_contains($text, "DRIVER'S LICENSE") ||
+            str_contains($text, 'DRIVERS LICENSE') ||
+            str_contains($text, 'LAND TRANSPORTATION OFFICE')
+        ) {
+            return "Driver's License";
+        }
+
+        if (
+            str_contains($text, 'POSTAL ID') ||
+            str_contains($text, 'POSTAL IDENTITY') ||
+            str_contains($text, 'PHILPOST')
+        ) {
+            return 'Postal ID';
+        }
+
+        if (
+            str_contains($text, 'PHILIPPINE IDENTIFICATION CARD') ||
+            str_contains($text, 'PAMBANSANG PAGKAKAKILANLAN') ||
+            str_contains($text, 'PHILSYS')
+        ) {
+            return 'National ID';
+        }
+
+        if (str_contains($text, 'PASSPORT') || str_contains($text, 'PASAPORTE')) {
+            return 'Passport';
+        }
+
+        return null;
+    }
+
+    public function inspectSelfieWithId(string $imagePath): array
+    {
+        $absolutePath = str_starts_with($imagePath, 'http')
+            ? $imagePath
+            : storage_path("app/public/{$imagePath}");
+
+        if (! str_starts_with($imagePath, 'http') && ! file_exists($absolutePath)) {
+            Log::error('OCR selfie: file not found', ['path' => $absolutePath]);
+            return ['success' => false, 'has_id_text' => false, 'detected_id_type' => null, 'raw_text' => ''];
+        }
+
+        $tempDownload = null;
+        if (str_starts_with($imagePath, 'http')) {
+            try {
+                $response = Http::timeout(15)->get($imagePath);
+                if (! $response->successful() || $response->body() === '') {
+                    return ['success' => false, 'has_id_text' => false, 'detected_id_type' => null, 'raw_text' => ''];
+                }
+                $tempDownload = storage_path('app/temp/selfie_ocr_' . uniqid() . '.jpg');
+                if (! is_dir(dirname($tempDownload))) {
+                    mkdir(dirname($tempDownload), 0755, true);
+                }
+                file_put_contents($tempDownload, $response->body());
+                $absolutePath = $tempDownload;
+            } catch (\Exception $e) {
+                Log::error('OCR selfie: failed to download URL', ['error' => $e->getMessage()]);
+                return ['success' => false, 'has_id_text' => false, 'detected_id_type' => null, 'raw_text' => ''];
+            }
+        }
+
+        $apiKey = config('services.ocr_space.key');
+        if (empty($apiKey)) {
+            if ($tempDownload && file_exists($tempDownload)) {
+                @unlink($tempDownload);
+            }
+            return ['success' => false, 'has_id_text' => false, 'detected_id_type' => null, 'raw_text' => ''];
+        }
+
+        try {
+            $result = $this->callOcrSpace($absolutePath, $apiKey, '2', 'false');
+        } finally {
+            if ($tempDownload && file_exists($tempDownload)) {
+                @unlink($tempDownload);
+            }
+        }
+
+        $rawText = trim($result['raw_text'] ?? '');
+        $detectedType = $rawText !== '' ? $this->detectIdTypeFromText($rawText) : null;
+        $hasIdNumber = ! empty($result['id_number']);
+        $hasMeaningfulText = strlen(preg_replace('/[^A-Za-z0-9]/', '', $rawText)) >= 8;
+
+        return [
+            'success'          => (bool) ($result['success'] ?? false),
+            'has_id_text'      => $detectedType !== null || $hasIdNumber || $hasMeaningfulText,
+            'detected_id_type' => $detectedType,
+            'raw_text'         => $rawText,
+        ];
+    }
+
     public function extractIdDetails(string $imagePath): array
     {
         $absolutePath = storage_path("app/public/{$imagePath}");
@@ -177,15 +272,16 @@ class OcrService
         }
 
         return [
-            'success'   => true,
-            'raw_text'  => $text,
-            'name'      => $this->extractName($text),
-            'id_number' => $this->extractIdNumber($text),
-            'dob'       => $this->extractDob($text),
+            'success'          => true,
+            'raw_text'         => $text,
+            'name'             => $this->extractName($text),
+            'id_number'        => $this->extractIdNumber($text),
+            'dob'              => $this->extractDob($text),
+            'detected_id_type' => $this->detectIdTypeFromText($text),
         ];
     }
 
-private function extractName(string $text): ?string
+    private function extractName(string $text): ?string
     {
         $name = null;
 

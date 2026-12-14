@@ -268,7 +268,6 @@ public function removePhoto(Request $request)
                 'id_type'  => $request->input('id_type'),
             ]);
 
-            // Validation
             $validator = \Validator::make($request->all(), [
                 'gov_id_path' => 'required|file|mimes:jpg,jpeg,png|max:5120',
                 'id_type'     => 'nullable|string|max:50',
@@ -278,15 +277,12 @@ public function removePhoto(Request $request)
                 return back()->withErrors($validator)->withInput();
             }
 
-            // Save ID type if submitted
             if ($request->filled('id_type')) {
                 $user->id_type = $request->input('id_type');
             }
 
-            // Delete old ID (Cloudinary o local)
             $this->deleteOldImage($user->gov_id_path, $user->gov_id_public_id);
 
-            // ✅ UPLOAD TO CLOUDINARY — authenticated type
             $upload = $this->cloudinary->upload($request->file('gov_id_path'), 'ids', ['type' => 'authenticated']);
 
             if (!$upload['success']) {
@@ -294,11 +290,9 @@ public function removePhoto(Request $request)
                 return back()->withErrors(['gov_id_path' => 'Upload failed: ' . $upload['error']]);
             }
 
-            // ✅ SAVE TO USER MODEL
             $user->gov_id_path      = $upload['public_id'];
             $user->gov_id_public_id = $upload['public_id'];
 
-            // ✅ FIX ISSUE #45: Reset verification if a new ID is uploaded
             if ($user->id_validation_status === 'verified') {
                 $user->id_validation_status = 'unverified';
                 $user->face_match_score     = null;
@@ -311,10 +305,8 @@ public function removePhoto(Request $request)
                 'public_id' => $upload['public_id'],
             ]);
 
-            // ------------------------------------------------------------
-            // RUN OCR — save temp local file for OCR service
-            // ------------------------------------------------------------
             $tempStoragePath = 'temp/' . uniqid() . '.jpg';
+            $ocrResult = null;
 
             try {
                 $localTempPath = $request->file('gov_id_path')->getRealPath();
@@ -324,15 +316,15 @@ public function removePhoto(Request $request)
                 $ocrResult = $ocr->extractIdDetails($tempStoragePath);
 
                 \Log::info('=== OCR COMPLETED ===', [
-                    'user_id'   => $user->id,
-                    'success'   => $ocrResult['success'] ?? false,
-                    'has_name'  => !empty($ocrResult['name']),
-                    'has_id_no' => !empty($ocrResult['id_number']),
-                    'has_dob'   => !empty($ocrResult['dob']),
+                    'user_id'          => $user->id,
+                    'success'          => $ocrResult['success'] ?? false,
+                    'has_name'         => !empty($ocrResult['name']),
+                    'has_id_no'        => !empty($ocrResult['id_number']),
+                    'has_dob'          => !empty($ocrResult['dob']),
+                    'detected_id_type' => $ocrResult['detected_id_type'] ?? null,
                 ]);
 
                 $user->ocr_result = $ocrResult;
-
             } catch (\Exception $e) {
                 \Log::error('OCR exception', [
                     'message' => $e->getMessage(),
@@ -343,10 +335,25 @@ public function removePhoto(Request $request)
                     'error'   => 'OCR failed: ' . $e->getMessage(),
                 ];
             } finally {
-                // Cleanup temp file
                 if (Storage::disk('public')->exists($tempStoragePath)) {
                     Storage::disk('public')->delete($tempStoragePath);
                 }
+            }
+
+            // Check if selected ID type mismatches detected ID type from OCR
+            $selectedIdType = $request->input('id_type') ?: $user->id_type;
+            $detectedIdType = $ocrResult['detected_id_type'] ?? null;
+
+            if ($selectedIdType && $detectedIdType && strcasecmp($selectedIdType, $detectedIdType) !== 0) {
+                $this->deleteOldImage($user->gov_id_path, $user->gov_id_public_id);
+                $user->gov_id_path      = null;
+                $user->gov_id_public_id = null;
+                $user->ocr_result       = null;
+                $user->save();
+
+                return back()->withErrors([
+                    'gov_id_path' => "You selected {$selectedIdType}, but the uploaded ID appears to be a {$detectedIdType}. Please upload the matching ID or change the selected ID type.",
+                ])->withInput();
             }
 
             $user->save();
@@ -362,35 +369,68 @@ public function removePhoto(Request $request)
         if ($action === 'upload_selfie') {
             $request->validate(['selfie_photo' => 'required|file|mimes:jpg,jpeg,png|max:5120']);
 
-            // Delete old selfie
-            $this->deleteOldImage($user->selfie_photo, $user->selfie_photo_public_id);
-
-            // ✅ UPLOAD TO CLOUDINARY — authenticated type
             $upload = $this->cloudinary->upload($request->file('selfie_photo'), 'selfies', ['type' => 'authenticated']);
 
             if (!$upload['success']) {
                 return back()->withErrors(['selfie_photo' => 'Upload failed: ' . $upload['error']]);
             }
 
-            // ✅ SAVE TO USER MODEL
+            $tempSelfiePath = 'temp/selfie_check_' . uniqid() . '.jpg';
+            $selfieCheck = ['has_id_text' => true, 'detected_id_type' => null];
+
+            try {
+                Storage::disk('public')->put(
+                    $tempSelfiePath,
+                    file_get_contents($request->file('selfie_photo')->getRealPath())
+                );
+
+                if (method_exists($ocr, 'inspectSelfieWithId')) {
+                    $selfieCheck = $ocr->inspectSelfieWithId($tempSelfiePath);
+                }
+            } catch (\Throwable $e) {
+                \Log::warning('Selfie OCR check skipped due to error', ['error' => $e->getMessage()]);
+            } finally {
+                if (Storage::disk('public')->exists($tempSelfiePath)) {
+                    Storage::disk('public')->delete($tempSelfiePath);
+                }
+            }
+
+            if (! ($selfieCheck['has_id_text'] ?? true)) {
+                $this->deleteOldImage(null, $upload['public_id']);
+                return back()->withErrors([
+                    'selfie_photo' => 'No ID detected beside your face in the selfie. Please hold your ID clearly beside your face and try again.',
+                ]);
+            }
+
+            $expectedIdType = $user->id_type ?: ($user->ocr_result['detected_id_type'] ?? null);
+            $selfieIdType   = $selfieCheck['detected_id_type'] ?? null;
+
+            if ($expectedIdType && $selfieIdType && strcasecmp($expectedIdType, $selfieIdType) !== 0) {
+                $this->deleteOldImage(null, $upload['public_id']);
+                return back()->withErrors([
+                    'selfie_photo' => "The ID held in your selfie appears to be a {$selfieIdType}, which does not match your {$expectedIdType}.",
+                ]);
+            }
+
+            $this->deleteOldImage($user->selfie_photo, $user->selfie_photo_public_id);
+
             $user->selfie_photo           = $upload['public_id'];
             $user->selfie_photo_public_id = $upload['public_id'];
 
-            // ✅ FIX ISSUE #45: Reset verification if a new Selfie is uploaded
-            $user->id_validation_status   = 'unverified';
-            $user->face_match_score       = null;
-            $user->name_match             = null;
-            $user->birthdate_match        = null;
+            $user->id_validation_status = 'unverified';
+            $user->face_match_score     = null;
+            $user->name_match           = null;
+            $user->birthdate_match      = null;
 
             $user->save();
 
             return redirect()->route('profile.edit')->with('status', 'id-updated');
         }
+
         // ==========================================
         // Step 4: Submit for verification (face match)
         // ==========================================
         if ($action === 'submit_verification') {
-            // Check profile completeness
             $missingFields = [];
             if (empty($user->f_name))         $missingFields[] = 'First Name';
             if (empty($user->l_name))         $missingFields[] = 'Last Name';
@@ -412,46 +452,37 @@ public function removePhoto(Request $request)
             $tempSelfieStoragePath = 'temp/selfies/' . uniqid() . '.jpg';
 
             try {
-                // 1. Download ID Image
                 $signedIdUrl = $this->cloudinary->getSignedUrl($user->gov_id_public_id);
                 if (!$signedIdUrl) throw new \Exception('Failed to generate secure URL for ID.');
 
                 $localIdPath = $this->downloadToTemp($signedIdUrl);
                 Storage::disk('public')->put($tempIdStoragePath, file_get_contents($localIdPath));
 
-                // 2. Download Selfie Image
                 $signedSelfieUrl = $this->cloudinary->getSignedUrl($user->selfie_photo_public_id);
                 if (!$signedSelfieUrl) throw new \Exception('Failed to generate secure URL for selfie.');
 
                 $localSelfiePath = $this->downloadToTemp($signedSelfieUrl);
                 Storage::disk('public')->put($tempSelfieStoragePath, file_get_contents($localSelfiePath));
 
-                // 3. Compare BOTH faces
                 $result = $faceMatch->verify($tempIdStoragePath, $tempSelfieStoragePath);
-
             } catch (\Exception $e) {
-                // If API fails, log the error and proceed to manual review.
-                // Do not block the submission.
                 \Log::error('Face match exception, proceeding to manual review', ['error' => $e->getMessage()]);
             } finally {
-                // Cleanup temp files
                 if ($localIdPath && file_exists($localIdPath)) @unlink($localIdPath);
                 if ($localSelfiePath && file_exists($localSelfiePath)) @unlink($localSelfiePath);
                 if (Storage::disk('public')->exists($tempIdStoragePath)) Storage::disk('public')->delete($tempIdStoragePath);
                 if (Storage::disk('public')->exists($tempSelfieStoragePath)) Storage::disk('public')->delete($tempSelfieStoragePath);
             }
 
-            // Store face match results (if available)
             if ($result && $result['success']) {
                 $user->face_match_score        = $result['confidence'];
                 $user->face_detected_on_id     = true;
                 $user->face_detected_on_selfie = true;
                 $user->id_expired              = false;
             } else {
-                $user->face_match_score = null; // Null if API fails
+                $user->face_match_score = null;
             }
 
-            // Name match
             $ocrName   = strtoupper($user->ocr_result['name'] ?? '');
             $userLast  = strtoupper($user->l_name ?? '');
             $userFirst = strtoupper($user->f_name ?? '');
@@ -463,7 +494,6 @@ public function removePhoto(Request $request)
             }
             $user->name_match = $nameMatch ? 'matched' : 'not_matched';
 
-            // Birthdate match
             $ocrDob  = $user->ocr_result['dob'] ?? null;
             $userDob = $user->date_of_birth ? $user->date_of_birth->format('Y/m/d') : null;
 
@@ -478,19 +508,16 @@ public function removePhoto(Request $request)
             $user->document_authenticity = null;
             $user->liveness_detection    = null;
 
-            // Do not auto-reject on face match failure.
-            // Set to pending for manual admin review.
             $user->id_validation_status = 'pending';
             $user->save();
 
             \Log::info('=== SUBMIT VERIFICATION ===', [
-                'user_id'   => $user->id,
-                'status'    => $user->id_validation_status,
-                'face_score'=> $user->face_match_score,
+                'user_id'    => $user->id,
+                'status'     => $user->id_validation_status,
+                'face_score' => $user->face_match_score,
             ]);
 
-            // Send email notification to user upon successful submission
-             try {
+            try {
                 \App\Services\NotificationService::idVerificationSubmitted($user);
             } catch (\Throwable $e) {
                 \Log::error('Failed to send ID submission notification: ' . $e->getMessage());
@@ -505,15 +532,15 @@ public function removePhoto(Request $request)
         if ($action === 'reset_verification') {
             $user->id_validation_status = 'unverified';
 
-            $user->gov_id_path = null;
-            $user->gov_id_public_id = null;
-            $user->selfie_photo = null;
+            $user->gov_id_path            = null;
+            $user->gov_id_public_id       = null;
+            $user->selfie_photo           = null;
             $user->selfie_photo_public_id = null;
-            $user->ocr_result = null;
+            $user->ocr_result             = null;
 
-            $user->face_match_score     = null;
-            $user->name_match           = null;
-            $user->birthdate_match      = null;
+            $user->face_match_score = null;
+            $user->name_match       = null;
+            $user->birthdate_match  = null;
             $user->save();
 
             return redirect()->route('profile.edit')->with('status', 'verification-reset');
