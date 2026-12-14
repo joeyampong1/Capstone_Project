@@ -1,5 +1,6 @@
 <section x-data="{
         cameraOpen: false,
+        errorDialogOpen: {{ $errors->any() ? 'true' : 'false' }},
         cameraMode: 'id',
         facingMode: 'environment',
         stream: null,
@@ -772,6 +773,42 @@
             </div>
         </div>
     </div>
+
+    {{-- ============================================================ --}}
+    {{-- VALIDATION ERROR DIALOG MODAL                                --}}
+    {{-- ============================================================ --}}
+    @if($errors->any())
+        <div x-show="errorDialogOpen" x-cloak x-transition.opacity
+             class="fixed inset-0 z-[210] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+            <div @click.away="errorDialogOpen = false"
+                 class="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl max-w-md w-full p-5 sm:p-6 border border-red-200 dark:border-red-800 space-y-4">
+                <div class="flex items-start gap-3">
+                    <div class="w-10 h-10 rounded-full bg-red-100 dark:bg-red-950/50 flex items-center justify-center shrink-0">
+                        <svg class="w-6 h-6 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <h3 class="text-base font-black text-[#1B3B36] dark:text-white">
+                            {{ __('messages.pf_verification_error_title') }}
+                        </h3>
+                        <ul class="mt-2 space-y-1 text-xs sm:text-sm text-neutral-600 dark:text-neutral-300">
+                            @foreach($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="flex justify-end pt-2">
+                    <button type="button" @click="errorDialogOpen = false"
+                            class="px-5 py-2.5 bg-primary hover:bg-primary-600 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md hover:shadow-lg transition">
+                        {{ __('messages.pf_got_it') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
 
 </section>
 

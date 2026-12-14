@@ -344,15 +344,24 @@ public function removePhoto(Request $request)
             $selectedIdType = $request->input('id_type') ?: $user->id_type;
             $detectedIdType = $ocrResult['detected_id_type'] ?? null;
 
-            if ($selectedIdType && $detectedIdType && strcasecmp($selectedIdType, $detectedIdType) !== 0) {
+            $normalizeId = fn (?string $v) => $v ? strtolower(preg_replace('/[^a-z]/i', '', $v)) : null;
+
+            if (
+                $selectedIdType &&
+                $detectedIdType &&
+                $normalizeId($selectedIdType) !== 'other' &&
+                $normalizeId($selectedIdType) !== $normalizeId($detectedIdType)
+            ) {
                 $this->deleteOldImage($user->gov_id_path, $user->gov_id_public_id);
                 $user->gov_id_path      = null;
                 $user->gov_id_public_id = null;
                 $user->ocr_result       = null;
                 $user->save();
 
+                $selectedLabel = ucwords(str_replace('_', ' ', $selectedIdType));
+
                 return back()->withErrors([
-                    'gov_id_path' => "You selected {$selectedIdType}, but the uploaded ID appears to be a {$detectedIdType}. Please upload the matching ID or change the selected ID type.",
+                    'gov_id_path' => "You selected {$selectedLabel}, but the uploaded ID appears to be a {$detectedIdType}. Please upload the matching ID or change the selected ID type.",
                 ])->withInput();
             }
 
@@ -404,11 +413,19 @@ public function removePhoto(Request $request)
 
             $expectedIdType = $user->id_type ?: ($user->ocr_result['detected_id_type'] ?? null);
             $selfieIdType   = $selfieCheck['detected_id_type'] ?? null;
+            $normalizeId    = fn (?string $v) => $v ? strtolower(preg_replace('/[^a-z]/i', '', $v)) : null;
 
-            if ($expectedIdType && $selfieIdType && strcasecmp($expectedIdType, $selfieIdType) !== 0) {
+            if (
+                $expectedIdType &&
+                $selfieIdType &&
+                $normalizeId($expectedIdType) !== 'other' &&
+                $normalizeId($expectedIdType) !== $normalizeId($selfieIdType)
+            ) {
                 $this->deleteOldImage(null, $upload['public_id']);
+                $expectedLabel = ucwords(str_replace('_', ' ', $expectedIdType));
+
                 return back()->withErrors([
-                    'selfie_photo' => "The ID held in your selfie appears to be a {$selfieIdType}, which does not match your {$expectedIdType}.",
+                    'selfie_photo' => "The ID held in your selfie appears to be a {$selfieIdType}, which does not match your {$expectedLabel}.",
                 ]);
             }
 
