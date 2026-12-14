@@ -12,6 +12,21 @@ import sys
 import json
 
 
+def detect_faces(img):
+    # 1. Try fast HOG detector first
+    locations = face_recognition.face_locations(img, model="hog")
+    if len(locations) > 0:
+        return locations
+
+    # 2. Fallback to CNN detector for small / low-contrast ID portraits
+    try:
+        locations = face_recognition.face_locations(img, model="cnn")
+    except Exception:
+        locations = []
+
+    return locations
+
+
 # ================================================================
 # HELPER: Get face encoding from a single image
 # ================================================================
@@ -21,20 +36,19 @@ def get_face_encoding(image_path):
     except Exception as e:
         return None, f"Cannot load image: {e}"
 
-    # FACE DETECTION — HOG
-    locations = face_recognition.face_locations(img, model="hog")
+    locations = detect_faces(img)
 
     if len(locations) == 0:
         return None, "No face detected."
 
-    # SORT FACES BY AREA (Just in case there are multiple faces, we take the biggest one)
+    # SORT FACES BY AREA (Take the biggest face)
     def area(loc):
         top, right, bottom, left = loc
         return (bottom - top) * (right - left)
 
     locations.sort(key=area, reverse=True)
 
-    # FACE ENCODING — CNN (128-D vectors)
+    # FACE ENCODING (128-D vectors)
     encodings = face_recognition.face_encodings(img, known_face_locations=[locations[0]])
 
     if not encodings:
@@ -47,7 +61,6 @@ def get_face_encoding(image_path):
 # MAIN FUNCTION
 # ================================================================
 def main():
-    # ARGUMENT VALIDATION (Need 2 paths now)
     if len(sys.argv) < 3:
         print(json.dumps({"success": False, "error": "Missing arguments: Need Standalone ID and Selfie paths"}))
         return
@@ -71,18 +84,15 @@ def main():
     # 3. FACE COMPARISON — Euclidean Distance
     distance = face_recognition.face_distance([id_encoding], selfie_encoding)[0]
     is_match = bool(distance < tolerance)
+    confidence = max(0.0, min(100.0, (1.0 - float(distance)) * 100.0))
 
-    # OUTPUT RESULT (JSON)
     print(json.dumps({
         "success": True,
         "match": is_match,
         "distance": round(float(distance), 4),
-        "confidence": round(float((1 - distance) * 100), 2)
+        "confidence": round(confidence, 2)
     }))
 
 
-# ================================================================
-# ENTRY POINT
-# ================================================================
 if __name__ == "__main__":
     main()

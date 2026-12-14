@@ -932,6 +932,8 @@ return [
     'sv_reject_ph'             => 'ex., Les documents sont incomplets ou peu clairs. Veuillez téléverser à nouveau une copie claire de votre NBI Clearance.',
     'sv_reject_note'           => 'La raison sera envoyée par notification et email au candidat.',
     'sv_yes_reject'            => 'Oui, Rejeter',
+    'sv_sitter_type' => 'Type de gardien',
+    'pf_id_verification' => 'Vérification d’identité',
 
     // ==========================================
     // 👥 ADMIN — USER MANAGEMENT

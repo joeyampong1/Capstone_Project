@@ -932,6 +932,8 @@ return [
     'sv_reject_ph'             => 'hal., Hindi kumpleto o hindi malinaw ang mga dokumento. Mangyaring mag-upload muli ng malinaw na kopya ng iyong NBI Clearance.',
     'sv_reject_note'           => 'Ang dahilan ay ipapadala sa pamamagitan ng notification at email sa aplikante.',
     'sv_yes_reject'            => 'Oo, Tanggihan',
+    'sv_sitter_type' => 'Uri ng Sitter',
+    'pf_id_verification' => 'Pagpapatunay ng ID',
 
     // ==========================================
     // 👥 ADMIN — USER MANAGEMENT

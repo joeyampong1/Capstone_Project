@@ -925,6 +925,8 @@ return [
     'sv_reject_ph'             => 'e.g., Documents are incomplete or unclear. Please re-upload a clear copy of your NBI Clearance.',
     'sv_reject_note'           => 'The reason will be sent via notification and email to the applicant.',
     'sv_yes_reject'            => 'Yes, Reject',
+    'sv_sitter_type' => 'Sitter Type',
+    'pf_id_verification' => 'ID Verification',
 
     // ==========================================
     // 👥 ADMIN — USER MANAGEMENT

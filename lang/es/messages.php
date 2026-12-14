@@ -932,6 +932,8 @@ return [
     'sv_reject_ph'             => 'ej., Los documentos están incompletos o no son claros. Por favor vuelva a subir una copia clara de su NBI Clearance.',
     'sv_reject_note'           => 'El motivo se enviará por notificación y correo electrónico al solicitante.',
     'sv_yes_reject'            => 'Sí, Rechazar',
+    'sv_sitter_type' => 'Tipo de cuidador',
+    'pf_id_verification' => 'Verificación de identidad',
 
     // ==========================================
     // 👥 ADMIN — USER MANAGEMENT
