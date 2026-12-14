@@ -78,7 +78,7 @@
                         <!-- SUBTEXT -->
                         <p class="mt-4 text-base sm:text-lg text-gray-600 dark:text-gray-400 leading-relaxed max-w-2xl mx-auto lg:mx-0">
                             A dual-role platform built around decentralized scheduling,
-                            multi-tiered credential validation, and real-time visit tracking.
+                            multi-tiered credential validation, and real-time visit updates.
                         </p>
 
                         <!-- CTA BUTTONS -->
@@ -129,7 +129,7 @@
                                     $profile = $sitter->sitterProfile;
                                     $initial = strtoupper(substr($sitter->f_name ?? 'S', 0, 1));
                                     $fullName = ($sitter->f_name ?? 'Sitter') . ' ' . strtoupper(substr($sitter->l_name ?? '', 0, 1)) . '.';
-                                    $rating = number_format($profile->average_ratings ?? 3.0, 1);
+                                    $rating = number_format($visits > 0 ? ($profile->average_ratings ?? 0.0) : 0.0, 1);
                                     $visits = $profile->total_bookings ?? 0;
                                     $rate = number_format($profile->base_rate ?? 150, 0);
 

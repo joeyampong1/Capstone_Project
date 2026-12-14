@@ -40,17 +40,29 @@ use App\Http\Controllers\ComplaintController;
 */
 
 Route::get('/', function () {
-    // Fetch top 2 verified, public sitters for the landing page
+    // Top-performing sitters across all locations (at least 1 completed booking/visit and >= 4.0 rating)
     $topSitters = \App\Models\User::query()
-        ->where('is_sitter', true)
-        ->where('sitter_status', 'approved')
-        ->where('id_validation_status', 'verified')
-        ->whereHas('setting', function ($query) {
-            $query->where('profile_visibility', 'public');
+        ->where('users.is_sitter', true)
+        ->where('users.sitter_status', 'approved')
+        ->where('users.id_validation_status', 'verified')
+        ->where(function ($q) {
+            $q->whereNotIn('users.status', ['suspended', 'banned'])
+              ->orWhereNull('users.status');
+        })
+        ->whereHas('sitterProfile', function ($q) {
+            $q->where('is_active', true)
+              ->where('total_bookings', '>=', 1)
+              ->where('average_ratings', '>=', 4.0);
+        })
+        ->whereHas('setting', function ($q) {
+            $q->where('profile_visibility', 'public');
         })
         ->with('sitterProfile')
-        ->inRandomOrder()
-        ->limit(2)
+        ->join('sitter_profiles', 'users.id', '=', 'sitter_profiles.user_id')
+        ->orderByDesc('sitter_profiles.average_ratings')
+        ->orderByDesc('sitter_profiles.total_bookings')
+        ->select('users.*')
+        ->take(3)
         ->get();
 
     // 1. Happy Pets (Total pets in database)
