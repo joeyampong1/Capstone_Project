@@ -42,6 +42,8 @@ class SitterVerificationController extends Controller
                     $q->where('sitter_status', 'pending')
                     ->orWhereNull('sitter_status');
                 });
+            } elseif (in_array($status, ['verified', 'approved'])) {
+                $query->where('sitter_status', 'approved');
             } else {
                 $query->where('sitter_status', $status);
             }
