@@ -356,8 +356,6 @@
                     try {
                         const permission = await Notification.requestPermission();
                         if (permission === 'granted') {
-                            console.log('Notification permission granted.');
-
                             const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
                             await navigator.serviceWorker.ready;
 
@@ -367,8 +365,6 @@
                             });
 
                             if (currentToken) {
-                                console.log('FCM Token:', currentToken);
-
                                 const res = await fetch('{{ route("fcm.token") }}', {
                                     method: 'POST',
                                     headers: {
@@ -379,8 +375,7 @@
                                     body: JSON.stringify({ token: currentToken })
                                 });
 
-                                const data = await res.json();
-                                console.log('Save FCM Token response:', data);
+                                await res.json();
                             } else {
                                 console.log('No registration token available.');
                             }
@@ -388,12 +383,12 @@
                             console.log('Unable to get permission to notify.');
                         }
                     } catch (err) {
-                        console.log('An error occurred while retrieving token. ', err);
+                        console.log('An error occurred while retrieving token.', err);
                     }
                 }
 
                 // Run setup
-               setupFCM();
+                setupFCM();
 
                 // ✅ FIX ISSUE #40: Delete FCM token on logout
                 window.handleLogout = function(event) {
