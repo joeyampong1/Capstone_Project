@@ -18,6 +18,7 @@ RUN apt-get update && apt-get install -y \
     python3 \
     python3-pip \
     python3-venv \
+    && ln -sf /usr/bin/python3 /usr/local/bin/python \
     && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
     && apt-get install -y nodejs \
     && docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd zip \
@@ -40,8 +41,8 @@ RUN composer install --no-dev --optimize-autoloader --no-interaction
 # 6. Install Node dependencies ug i-build ang Vite assets
 RUN npm install && npm run build
 
-# 7. Install Python dependencies if requirements.txt exists
-RUN if [ -f requirements.txt ]; then pip3 install --no-cache-dir --break-system-packages -r requirements.txt; fi
+# 7. Install Python dependencies from requirements.txt
+RUN pip3 install --no-cache-dir --break-system-packages -r requirements.txt
 
 # 8. Ensure permissions and storage link
 RUN php artisan storage:link || true \
