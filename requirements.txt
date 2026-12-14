@@ -1,3 +1,4 @@
+face_recognition_models @ git+https://github.com/ageitgey/face_recognition_models
 face_recognition
 numpy
 Pillow
