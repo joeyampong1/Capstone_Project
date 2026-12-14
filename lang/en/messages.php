@@ -1564,6 +1564,8 @@ return [
     'pf_photo_uploaded'        => '✓ Photo uploaded successfully.',
     'pf_id_fallback'           => 'ID',
     'pf_id_doc'                => 'Government-issued ID',
+    'pf_verification_error_title' => 'Verification Upload Error',
+    'pf_got_it'                => 'Got it',
 
     // OCR Result
     'pf_ocr_success_title'     => 'OCR Extraction Successful',

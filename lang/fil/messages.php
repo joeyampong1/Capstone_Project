@@ -1571,6 +1571,8 @@ return [
     'pf_photo_uploaded'        => '✓ Matagumpay na na-upload ang larawan.',
     'pf_id_fallback'           => 'ID',
     'pf_id_doc'                => 'Government-issued ID',
+    'pf_verification_error_title' => 'Error sa Pag-upload ng Verification',
+    'pf_got_it' => 'Naintindihan',
 
     // OCR Result
     'pf_ocr_success_title'     => 'Matagumpay ang OCR Extraction',

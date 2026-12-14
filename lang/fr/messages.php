@@ -1571,6 +1571,8 @@ return [
     'pf_photo_uploaded'        => '✓ Photo téléversée avec succès.',
     'pf_id_fallback'           => 'ID',
     'pf_id_doc'                => 'Pièce d\'Identité Gouvernementale',
+    'pf_verification_error_title' => 'Erreur de téléversement de vérification',
+    'pf_got_it' => 'Compris',
 
     // OCR Result
     'pf_ocr_success_title'     => 'Extraction OCR Réussie',

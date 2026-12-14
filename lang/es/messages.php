@@ -1571,6 +1571,8 @@ return [
     'pf_photo_uploaded'        => '✓ Foto subida exitosamente.',
     'pf_id_fallback'           => 'ID',
     'pf_id_doc'                => 'ID Gubernamental',
+    'pf_verification_error_title' => 'Error al subir la verificación',
+    'pf_got_it' => 'Entendido',
 
     // OCR Result
     'pf_ocr_success_title'     => 'Identificación leída con éxito',
