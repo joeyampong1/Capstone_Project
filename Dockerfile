@@ -42,7 +42,7 @@ RUN composer install --no-dev --optimize-autoloader --no-interaction
 RUN npm install && npm run build
 
 # 7. Install Python dependencies and face_recognition_models
-RUN pip3 install --no-cache-dir --break-system-packages setuptools wheel \
+RUN pip3 install --no-cache-dir --break-system-packages "setuptools<81" wheel \
     && pip3 install --no-cache-dir --break-system-packages --no-build-isolation git+https://github.com/ageitgey/face_recognition_models \
     && if [ -f requirements.txt ]; then pip3 install --no-cache-dir --break-system-packages -r requirements.txt; fi
 
