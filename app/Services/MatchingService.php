@@ -81,14 +81,18 @@ class MatchingService
     private function getEligibleSitters(int $ownerId): Collection
     {
         return User::query()
-            ->where('id', '!=', $ownerId) // Exclude Owner (Issue #56)
+            ->where('id', '!=', $ownerId)
             ->where('is_sitter', true)
             ->where('sitter_status', 'approved')
-            ->whereNotIn('status', ['suspended', 'banned']) // Exclude Inactive (Issue #56)
-            ->with('sitterProfile')
+            ->where('id_validation_status', 'verified')
+            ->whereNotIn('status', ['suspended', 'banned'])
+            ->whereHas('sitterProfile', function ($q) {
+                $q->where('is_active', true);
+            })
             ->whereHas('setting', function ($query) {
                 $query->where('profile_visibility', 'public');
             })
+            ->with('sitterProfile')
             ->get()
             ->filter(fn ($u) => $u->sitterProfile !== null)
             ->values();
