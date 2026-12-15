@@ -52,7 +52,8 @@ class MatchingService
 
         if ($candidates->isEmpty()) return collect();
 
-        $ctx = $this->buildNormalizationContext($candidates, $owner, $applyDistanceFilter);
+        // Always compute actual distance if both owner and sitter have valid coordinates
+        $ctx = $this->buildNormalizationContext($candidates, $owner, true);
 
         return $candidates
             ->map(fn (User $s) => $this->scoreWithPet($s, $pet, $ctx))
@@ -71,7 +72,8 @@ class MatchingService
 
         if ($candidates->isEmpty()) return collect();
 
-        $ctx = $this->buildNormalizationContext($candidates, $owner, $applyDistanceFilter);
+        // Always compute actual distance if both owner and sitter have valid coordinates
+        $ctx = $this->buildNormalizationContext($candidates, $owner, true);
 
         return $candidates
             ->map(fn (User $s) => $this->scoreGeneral($s, $ctx))
