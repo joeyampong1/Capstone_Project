@@ -16,23 +16,50 @@ class FindSitterController extends Controller
         $owner = auth()->user();
         $pets  = Pet::where('user_id', $owner->id)->get();
 
-        // Use custom service_location if entered, otherwise default to owner's location
         $searchOwner = clone $owner;
-        if ($request->filled('service_location')) {
-            $searchOwner->location = trim($request->string('service_location'));
+        $customLocation = $request->filled('service_location')
+            ? trim($request->string('service_location'))
+            : null;
+
+        $hasCustomCoords = false;
+
+        if ($customLocation !== null) {
+            $searchOwner->location = $customLocation;
+
+            if ($request->filled(['latitude', 'longitude'])) {
+                $searchOwner->latitude  = $request->float('latitude');
+                $searchOwner->longitude = $request->float('longitude');
+                $hasCustomCoords = true;
+            }
         }
 
         $isPetMatched = $request->filled('pet_id');
+        $pet = null;
 
-        // Limit to 18 sitters (6 rows x 3 cards on desktop)
         if ($isPetMatched) {
             $pet = Pet::where('user_id', $owner->id)
                 ->findOrFail($request->integer('pet_id'));
+        }
 
-            $sitters = $this->matcher->findMatches($pet, $searchOwner, 18);
+        // Text-based service location search (when owner is away or booking for a specific area without coords)
+        if ($customLocation !== null && ! $hasCustomCoords) {
+            $needle = mb_strtolower($customLocation);
+
+            $sitters = ($isPetMatched
+                ? $this->matcher->findMatches($pet, $searchOwner, 100, false)
+                : $this->matcher->findGeneralMatches($searchOwner, 100, false)
+            )->filter(function ($sitter) use ($needle) {
+                $haystack = mb_strtolower(trim(
+                    ($sitter->location ?? '') . ' ' . ($sitter->address ?? '')
+                ));
+
+                return str_contains($haystack, $needle);
+            })->take(18)->values();
         } else {
-            // Default: general ranking (includes new, public, active sitters)
-            $sitters = $this->matcher->findGeneralMatches($searchOwner, 18);
+            // Coordinate/distance-based matching within MAX_DISTANCE_KM
+            $sitters = $isPetMatched
+                ? $this->matcher->findMatches($pet, $searchOwner, 18, true)
+                : $this->matcher->findGeneralMatches($searchOwner, 18, true);
         }
 
         return view('owner.find_sitter', compact('sitters', 'pets', 'isPetMatched'));

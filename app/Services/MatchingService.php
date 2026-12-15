@@ -42,17 +42,17 @@ class MatchingService
     private const CONFIDENCE_THRESHOLD = 5.0; // (m) Minimum reviews needed to fully trust the rating
     private const FALLBACK_GLOBAL_MEAN = 3.0; // (C) Default mean if no ratings exist in the pool
 
-    public function findMatches(Pet $pet, User $owner, int $limit = 30): Collection
+    public function findMatches(Pet $pet, User $owner, int $limit = 30, bool $applyDistanceFilter = true): Collection
     {
-        // Exclude the owner from their own matching pool
-        $candidates = $this->filterByMaxDistance(
-            $this->getEligibleSitters($owner->id),
-            $owner
-        );
+        $candidates = $this->getEligibleSitters($owner->id);
+
+        if ($applyDistanceFilter) {
+            $candidates = $this->filterByMaxDistance($candidates, $owner);
+        }
 
         if ($candidates->isEmpty()) return collect();
 
-        $ctx = $this->buildNormalizationContext($candidates, $owner);
+        $ctx = $this->buildNormalizationContext($candidates, $owner, $applyDistanceFilter);
 
         return $candidates
             ->map(fn (User $s) => $this->scoreWithPet($s, $pet, $ctx))
@@ -61,16 +61,17 @@ class MatchingService
             ->values();
     }
 
-    public function findGeneralMatches(User $owner, int $limit = 30): Collection
+    public function findGeneralMatches(User $owner, int $limit = 30, bool $applyDistanceFilter = true): Collection
     {
-        $candidates = $this->filterByMaxDistance(
-            $this->getEligibleSitters($owner->id),
-            $owner
-        );
+        $candidates = $this->getEligibleSitters($owner->id);
+
+        if ($applyDistanceFilter) {
+            $candidates = $this->filterByMaxDistance($candidates, $owner);
+        }
 
         if ($candidates->isEmpty()) return collect();
 
-        $ctx = $this->buildNormalizationContext($candidates, $owner);
+        $ctx = $this->buildNormalizationContext($candidates, $owner, $applyDistanceFilter);
 
         return $candidates
             ->map(fn (User $s) => $this->scoreGeneral($s, $ctx))
@@ -111,37 +112,49 @@ class MatchingService
     }
 
     /**
-     * Excludes sitters beyond MAX_DISTANCE_KM when coordinates are available.
-     * Keeps sitters with missing coordinates (null) so valid profiles aren't hidden by missing GPS data.
+     * Strictly excludes sitters beyond MAX_DISTANCE_KM or without valid coordinates.
+     * Returns an empty collection if the owner has no valid coordinates.
      */
     private function filterByMaxDistance(Collection $candidates, User $owner): Collection
     {
+        if ($owner->latitude === null || $owner->longitude === null) {
+            return collect();
+        }
+
         return $candidates->filter(function (User $sitter) use ($owner) {
+            if ($sitter->latitude === null || $sitter->longitude === null) {
+                return false;
+            }
+
             $distKm = $this->haversineKm(
-                $owner->latitude,
-                $owner->longitude,
-                $sitter->latitude,
-                $sitter->longitude
+                (float) $owner->latitude,
+                (float) $owner->longitude,
+                (float) $sitter->latitude,
+                (float) $sitter->longitude
             );
 
-            return $distKm === null || $distKm <= self::MAX_DISTANCE_KM;
+            return $distKm !== null && $distKm <= self::MAX_DISTANCE_KM;
         })->values();
     }
 
     /**
      * Prepares normalization constants (Min Distance, Max Experience, Global Rating Mean).
      */
-    private function buildNormalizationContext(Collection $candidates, User $owner): array
+    private function buildNormalizationContext(Collection $candidates, User $owner, bool $computeDistance = true): array
     {
         $distances = [];
         $ratings = [];
 
         foreach ($candidates as $s) {
-            // FORMULA: Haversine Distance (See haversineKm method)
-            $distances[$s->id] = $this->haversineKm(
-                $owner->latitude, $owner->longitude,
-                $s->latitude, $s->longitude
-            );
+            if ($computeDistance) {
+                // FORMULA: Haversine Distance (See haversineKm method)
+                $distances[$s->id] = $this->haversineKm(
+                    $owner->latitude, $owner->longitude,
+                    $s->latitude, $s->longitude
+                );
+            } else {
+                $distances[$s->id] = null;
+            }
 
             // Collect valid ratings for Global Mean (C) calculation
             if ($s->sitterProfile->average_ratings > 0) {
