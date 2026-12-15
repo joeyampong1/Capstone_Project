@@ -34,6 +34,7 @@ class MatchingService
     const W_TEMPERAMENT  = 0.05; // 5%  — Temperament Compatibility (T)
 
     private const MAX_RATING = 5.0;
+    private const MAX_DISTANCE_KM = 8.0; // Max feasible radius within a 1-hour service + transport window
 
     // ═══════════════════════════════════════════════════
     // BAYESIAN AVERAGE PARAMETERS
@@ -44,7 +45,10 @@ class MatchingService
     public function findMatches(Pet $pet, User $owner, int $limit = 30): Collection
     {
         // Exclude the owner from their own matching pool
-        $candidates = $this->getEligibleSitters($owner->id);
+        $candidates = $this->filterByMaxDistance(
+            $this->getEligibleSitters($owner->id),
+            $owner
+        );
 
         if ($candidates->isEmpty()) return collect();
 
@@ -59,7 +63,10 @@ class MatchingService
 
     public function findGeneralMatches(User $owner, int $limit = 30): Collection
     {
-        $candidates = $this->getEligibleSitters($owner->id);
+        $candidates = $this->filterByMaxDistance(
+            $this->getEligibleSitters($owner->id),
+            $owner
+        );
 
         if ($candidates->isEmpty()) return collect();
 
@@ -69,6 +76,11 @@ class MatchingService
             ->map(fn (User $s) => $this->scoreGeneral($s, $ctx))
             ->sortByDesc('match_percentage')
             ->take($limit)
+            ->map(function (User $s) {
+                $s->match_percentage = null;
+                $s->match_breakdown  = [];
+                return $s;
+            })
             ->values();
     }
 
@@ -96,6 +108,24 @@ class MatchingService
             ->get()
             ->filter(fn ($u) => $u->sitterProfile !== null)
             ->values();
+    }
+
+    /**
+     * Excludes sitters beyond MAX_DISTANCE_KM when coordinates are available.
+     * Keeps sitters with missing coordinates (null) so valid profiles aren't hidden by missing GPS data.
+     */
+    private function filterByMaxDistance(Collection $candidates, User $owner): Collection
+    {
+        return $candidates->filter(function (User $sitter) use ($owner) {
+            $distKm = $this->haversineKm(
+                $owner->latitude,
+                $owner->longitude,
+                $sitter->latitude,
+                $sitter->longitude
+            );
+
+            return $distKm === null || $distKm <= self::MAX_DISTANCE_KM;
+        })->values();
     }
 
     /**

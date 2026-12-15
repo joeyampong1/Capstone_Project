@@ -1387,6 +1387,7 @@ return [
     'fs_service_location_ph'  => 'Lieu du service (ex., votre adresse)',
     'fs_service_location_tip' => 'Où le pet-sitter doit-il fournir le service ?',
     'fs_service_location_hint'=> 'Saisissez une adresse différente si vous voulez que le pet-sitter visite un autre lieu.',
+    'fs_suggested_badge' => 'Suggéré',
 
     // ==========================================
     // 🐾 OWNER — SITTER PROFILE (Public View)

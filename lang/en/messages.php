@@ -1380,6 +1380,7 @@ return [
     'fs_service_location_ph'  => 'Service location (e.g., your home address)',
     'fs_service_location_tip' => 'Where should the sitter provide service?',
     'fs_service_location_hint'=> 'Type a different address if you want the sitter to visit another location.',
+    'fs_suggested_badge'      => 'Suggested',
 
     // ==========================================
     // 🐾 OWNER — SITTER PROFILE (Public View)

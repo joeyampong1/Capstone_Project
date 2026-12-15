@@ -22,10 +22,12 @@ class FindSitterController extends Controller
             $searchOwner->location = trim($request->string('service_location'));
         }
 
+        $isPetMatched = $request->filled('pet_id');
+
         // Limit to 18 sitters (6 rows x 3 cards on desktop)
-        if ($request->filled('pet_id')) {
+        if ($isPetMatched) {
             $pet = Pet::where('user_id', $owner->id)
-                      ->findOrFail($request->integer('pet_id'));
+                ->findOrFail($request->integer('pet_id'));
 
             $sitters = $this->matcher->findMatches($pet, $searchOwner, 18);
         } else {
@@ -33,6 +35,6 @@ class FindSitterController extends Controller
             $sitters = $this->matcher->findGeneralMatches($searchOwner, 18);
         }
 
-        return view('owner.find_sitter', compact('sitters', 'pets'));
+        return view('owner.find_sitter', compact('sitters', 'pets', 'isPetMatched'));
     }
 }

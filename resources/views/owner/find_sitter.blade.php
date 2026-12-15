@@ -224,7 +224,7 @@
                             $rating = $profile->average_ratings ?? 0;
                             $fullStars = floor($rating);
                             $matchPct = $sitter->match_percentage ?? null;
-                            $hasMatch = $matchPct !== null;
+                            $hasMatch = ($isPetMatched ?? false) && $matchPct !== null;
                             $breakdown = $sitter->match_breakdown ?? [];
                             $distanceKm = $sitter->distance_km ?? null;
 
@@ -293,11 +293,15 @@
                                             </div>
                                         @endif
 
-                                        {{-- Match Badge (with tooltip breakdown) --}}
+                                        {{-- Match Badge (if pet selected) OR Suggested Badge (default) --}}
                                         @if($hasMatch)
                                             <div class="{{ $matchColor }} absolute top-3 right-3 text-[10px] font-extrabold px-2 py-1 rounded-md shadow-sm"
-                                                 title="Match Breakdown — {{ $tooltip }}">
+                                                title="Match Breakdown — {{ $tooltip }}">
                                                 {{ __('messages.fs_match_pct', ['pct' => $matchPct]) }}
+                                            </div>
+                                        @else
+                                            <div class="bg-white/90 dark:bg-neutral-900/90 text-[#1B3B36] dark:text-neutral-200 backdrop-blur-sm absolute top-3 right-3 text-[10px] font-extrabold px-2.5 py-1 rounded-md shadow-sm">
+                                                {{ __('messages.fs_suggested_badge') }}
                                             </div>
                                         @endif
 

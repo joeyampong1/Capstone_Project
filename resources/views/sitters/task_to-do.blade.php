@@ -146,7 +146,7 @@
                 @endif
             </div>
 
-                        {{-- ========================================== --}}
+            {{-- ========================================== --}}
             {{-- LOCATION MAP                               --}}
             {{-- ========================================== --}}
             <div class="bg-white dark:bg-neutral-900 rounded-2xl shadow-sm border border-gray-200/60 dark:border-neutral-800 p-4 sm:p-6 mb-4 sm:mb-6">
@@ -154,10 +154,18 @@
                     <h2 class="font-bold text-base sm:text-lg text-[#1B3B36] dark:text-white">
                         {{ __('messages.std_location_title') ?? 'Service Location' }}
                     </h2>
+                    @php
+                        $sitterUser = auth()->user();
+                        $originParam = ($sitterUser?->latitude && $sitterUser?->longitude)
+                            ? '&origin=' . $sitterUser->latitude . ',' . $sitterUser->longitude
+                            : '';
+                    @endphp
+
                     @if($owner->latitude && $owner->longitude)
-                        <a href="https://www.google.com/maps/dir/?api=1&destination={{ $owner->latitude }},{{ $owner->longitude }}"
-                           target="_blank"
-                           class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-400 rounded-lg text-xs font-bold transition">
+                        <a href="https://www.google.com/maps/dir/?api=1{!! $originParam !!}&destination={{ $owner->latitude }},{{ $owner->longitude }}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-400 rounded-lg text-xs font-bold transition">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
@@ -181,53 +189,56 @@
                     @push('scripts')
                     <script>
                         document.addEventListener('DOMContentLoaded', function() {
-                            console.log('DOM loaded, initializing map...');
-
                             if (typeof L === 'undefined') {
-                                console.error('Leaflet library (L) is not loaded! Check app.blade.php');
+                                console.error('Leaflet library (L) is not loaded!');
                                 return;
                             }
 
-                            var mapContainer = document.getElementById('sitter-map');
-                            if (!mapContainer) {
-                                console.error('Map container #sitter-map not found!');
+                            const mapContainer = document.getElementById('sitter-map');
+                            if (!mapContainer) return;
+
+                            const lat = parseFloat(@json($owner->latitude));
+                            const lng = parseFloat(@json($owner->longitude));
+
+                            if (Number.isNaN(lat) || Number.isNaN(lng)) {
+                                console.error('Invalid owner coordinates:', lat, lng);
                                 return;
                             }
 
-                            // Ensure coordinates are parsed as floats
-                            var lat = parseFloat({{ $owner->latitude ?? 'null' }});
-                            var lng = parseFloat({{ $owner->longitude ?? 'null' }});
-
-                            if (isNaN(lat) || isNaN(lng)) {
-                                console.error('Invalid coordinates', lat, lng);
-                                return;
-                            }
-
-                            var address = @json($owner->address ?? $owner->location ?? __('messages.std_pet_location'));
+                            const address = @json($owner->address ?? $owner->location ?? __('messages.std_pet_location'));
+                            const popupTitle = @json(__('messages.std_pet_location'));
 
                             try {
-                                // Initialize map
-                                var map = L.map('sitter-map', {
+                                const map = L.map('sitter-map', {
                                     zoomControl: true,
-                                    scrollWheelZoom: false // Prevents accidental zooming while scrolling
+                                    scrollWheelZoom: false
                                 }).setView([lat, lng], 16);
 
-                                // Add OpenStreetMap tiles
-                                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                                // CartoDB Voyager tiles (Free, No API key) + OSM fallback
+                                const voyagerLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+                                    subdomains: 'abcd',
+                                    maxZoom: 20,
+                                    attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+                                });
+
+                                const osmFallback = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                                     maxZoom: 19,
-                                    attribution: '© OpenStreetMap contributors'
-                                }).addTo(map);
+                                    attribution: '&copy; OpenStreetMap contributors'
+                                });
 
-                                // Add marker
-                                var marker = L.marker([lat, lng]).addTo(map);
-                                marker.bindPopup("<b>{{ __('messages.std_pet_location') }}</b><br>" + address).openPopup();
+                                voyagerLayer.on('tileerror', function() {
+                                    if (!map.hasLayer(osmFallback)) {
+                                        osmFallback.addTo(map);
+                                    }
+                                });
 
-                                // FIX: Force Leaflet to recalculate size (crucial for Alpine/Tailwind layouts)
-                                setTimeout(function() {
-                                    map.invalidateSize();
-                                    console.log('Map size invalidated and refreshed.');
-                                }, 500);
+                                voyagerLayer.addTo(map);
 
+                                const marker = L.marker([lat, lng]).addTo(map);
+                                marker.bindPopup(`<b>${popupTitle}</b><br>${address}`).openPopup();
+
+                                setTimeout(() => map.invalidateSize(), 300);
+                                window.addEventListener('resize', () => map.invalidateSize());
                             } catch (error) {
                                 console.error('Error initializing map:', error);
                             }

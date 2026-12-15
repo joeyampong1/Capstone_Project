@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Owner;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Review;
+use App\Models\SitterProfile;
 use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -137,13 +138,15 @@ class ReviewController extends Controller
     /**
      * Recalculate the sitter's average rating based on all reviews.
      */
-    protected function recalculateAverageRating($sitterProfile): void
+    protected function recalculateAverageRating(SitterProfile $sitterProfile): void
     {
-        $average = Review::where('sitter_id', $sitterProfile->id)
-            ->avg('rating');
+        $stats = Review::where('sitter_id', $sitterProfile->id)
+            ->selectRaw('COUNT(*) as total_reviews, AVG(rating) as avg_rating')
+            ->first();
 
         $sitterProfile->update([
-            'average_ratings' => round($average ?? 0, 1),
+            'reviews_count'   => (int) ($stats->total_reviews ?? 0),
+            'average_ratings' => round($stats->avg_rating ?? 0, 1),
         ]);
     }
 }

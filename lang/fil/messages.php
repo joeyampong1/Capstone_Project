@@ -1387,6 +1387,7 @@ return [
     'fs_service_location_ph'  => 'Lokasyon ng serbisyo (e.g., address ng bahay mo)',
     'fs_service_location_tip' => 'Saan mo gustong magbigay ng serbisyo ang sitter?',
     'fs_service_location_hint'=> 'Mag-type ng ibang address kung gusto mong bisitahin ng sitter ang ibang lokasyon.',
+    'fs_suggested_badge'    => 'Iminumungkahi',
 
     // ==========================================
     // 🐾 OWNER — SITTER PROFILE (Public View)

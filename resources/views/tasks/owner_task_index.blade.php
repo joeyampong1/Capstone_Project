@@ -56,6 +56,28 @@
          }">
         <div class="w-full sm:max-w-5xl mx-auto px-2 sm:px-16 lg:px-24">
 
+            @if(session('status'))
+                <div class="mb-4 p-4 rounded-xl bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 text-green-700 dark:text-green-400 text-sm font-semibold">
+                    ✅ {{ session('status') }}
+                </div>
+            @endif
+
+            @if(session('error'))
+                <div class="mb-4 p-4 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 text-sm font-semibold">
+                    ⚠️ {{ session('error') }}
+                </div>
+            @endif
+
+            @if($errors->any())
+                <div class="mb-4 p-4 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 text-sm">
+                    <ul class="list-disc list-inside space-y-1">
+                        @foreach($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
             {{-- ========================================== --}}
             {{-- BOOKING LIST (cards)                       --}}
             {{-- ========================================== --}}

@@ -1387,6 +1387,7 @@ return [
     'fs_service_location_ph'  => 'Ubicación del servicio (ej., tu dirección)',
     'fs_service_location_tip' => '¿Dónde debería el cuidador proporcionar el servicio?',
     'fs_service_location_hint'=> 'Escribe una dirección diferente si quieres que el cuidador visite otra ubicación.',
+    'fs_suggested_badge'    => 'Sugerido',
 
     // ==========================================
     // 🐾 OWNER — SITTER PROFILE (Public View)
